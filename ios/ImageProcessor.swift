@@ -29,6 +29,9 @@ class ImageProcessor: NSObject {
     guard let image = loadImage(from: uri) else {
       throw MediaToolkitError.invalidInput("Cannot load image at: \(uri)")
     }
+    var lutCube: Data?
+    if let lutUri, !lutUri.isEmpty { lutCube = try MediaFilters.loadLUT(lutUri) }
+
     let normalised = normaliseOrientation(image)
     var finalImage = normalised
 
@@ -79,8 +82,8 @@ class ImageProcessor: NSObject {
     }
 
     // 4. Apply LUT
-    if let lutUri = lutUri, !lutUri.isEmpty, let ciImage = CIImage(image: finalImage) {
-      let filteredCI = MediaFilters.applyLUT(to: ciImage, lutUri: lutUri)
+    if let lutCube, let ciImage = CIImage(image: finalImage) {
+      let filteredCI = MediaFilters.applyLUT(to: ciImage, cube: lutCube)
       let context = CIContext(options: nil)
       if let cgImage = context.createCGImage(filteredCI, from: filteredCI.extent) {
           finalImage = UIImage(cgImage: cgImage)

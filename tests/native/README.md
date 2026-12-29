@@ -38,6 +38,9 @@ one-sided ranges, and `targetSizeInMB` on iOS and Android.
 `tests/native/lut/main.swift` runs the production `MediaFilters.applyLUT` on solid
 colours. It checks that a LUT gives the same colour on every frame, not only the
 first, and that concurrent exports sharing a LUT do not receive each other's frames.
+It also checks that a missing, unreachable, unreadable or wrongly sized LUT fails
+with an error instead of being skipped. On Android, `LutCubeTest` covers how the LUT
+image is read; it runs with the other unit tests.
 It builds for Mac Catalyst, so no simulator is needed. On an Apple silicon Mac, run
 from the repository root:
 
@@ -45,6 +48,6 @@ from the repository root:
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
 xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi \
   -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" \
-  ios/MediaFilters.swift tests/native/lut/main.swift -o /tmp/lut-tests
+  ios/MediaFilters.swift ios/MediaToolkitErrors.swift tests/native/lut/main.swift -o /tmp/lut-tests
 /tmp/lut-tests
 ```

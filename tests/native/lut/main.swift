@@ -53,13 +53,17 @@ let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UU
 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: directory) }
 
+func grade(_ image: CIImage, _ lutUri: String) throws -> CIImage {
+  MediaFilters.applyLUT(to: image, cube: try MediaFilters.loadLUT(lutUri))
+}
+
 // An identity LUT must leave every frame unchanged, not only the first one.
 let identity = directory.appendingPathComponent("identity.png")
 try writeLUT(to: identity) { ($0, $1, $2) }
 let source = solid(0.5, 0.25, 0.75)
 let original = render(source)
 for frame in 1...3 {
-  let result = render(MediaFilters.applyLUT(to: source, lutUri: identity.path))
+  let result = render(try grade(source, identity.path))
   expect(isClose(result, original), "identity LUT, frame \(frame): expected \(original), got \(result)")
 }
 
@@ -69,7 +73,7 @@ let invert = directory.appendingPathComponent("invert.png")
 try writeLUT(to: invert) { (63 - $0, 63 - $1, 63 - $2) }
 let inverted = original.map { 255 - $0 }
 for frame in 1...3 {
-  let result = render(MediaFilters.applyLUT(to: source, lutUri: invert.path))
+  let result = render(try grade(source, invert.path))
   expect(isClose(result, inverted), "invert LUT, frame \(frame): expected \(inverted), got \(result)")
 }
 
@@ -78,13 +82,45 @@ let colors: [(CGFloat, CGFloat, CGFloat)] = [(0.9, 0.1, 0.1), (0.1, 0.9, 0.1), (
 let expected = colors.map { render(solid($0.0, $0.1, $0.2)) }
 let lock = NSLock()
 var mismatches = 0
+let identityCube = try MediaFilters.loadLUT(identity.path)
 DispatchQueue.concurrentPerform(iterations: 400) { i in
   let k = i % colors.count
-  let image = MediaFilters.applyLUT(to: solid(colors[k].0, colors[k].1, colors[k].2), lutUri: identity.path)
+  let image = MediaFilters.applyLUT(to: solid(colors[k].0, colors[k].1, colors[k].2), cube: identityCube)
   if !isClose(render(image), expected[k]) {
     lock.lock(); mismatches += 1; lock.unlock()
   }
 }
 expect(mismatches == 0, "\(mismatches) of 400 concurrent frames had the wrong colour")
+
+// A LUT that can't be used must fail with a message that says why, not be skipped.
+func expectFailure(_ lutUri: String, _ message: String) {
+  do {
+    _ = try MediaFilters.loadLUT(lutUri)
+    fatalError("accepted \(lutUri)")
+  } catch {
+    expect(error.localizedDescription.contains(message), "\(lutUri): unexpected error \(error.localizedDescription)")
+  }
+}
+
+expectFailure(directory.appendingPathComponent("missing.png").path, "Cannot load LUT")
+expectFailure("http://127.0.0.1:9/lut.png", "Cannot load LUT")  // nothing listens on this port
+let text = directory.appendingPathComponent("text.png")
+try Data("not an image".utf8).write(to: text)
+expectFailure(text.path, "not a readable image")
+let small = directory.appendingPathComponent("small.png")
+let smallFormat = UIGraphicsImageRendererFormat()
+smallFormat.scale = 1
+try UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128), format: smallFormat).pngData { _ in }.write(to: small)
+expectFailure(small.path, "512x512")
+
+// File URIs are percent-encoded when the path has a space.
+let spaced = directory.appendingPathComponent("my lut.png")
+try writeLUT(to: spaced) { ($0, $1, $2) }
+_ = try MediaFilters.loadLUT(spaced.absoluteString)
+
+// Unencoded paths after file:// worked before and must keep working.
+let hash = directory.appendingPathComponent("lut#1.png")
+try writeLUT(to: hash) { ($0, $1, $2) }
+_ = try MediaFilters.loadLUT("file://" + hash.path)
 
 print("LUT tests passed")

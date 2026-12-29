@@ -127,6 +127,15 @@ jobs:
           swiftc ios/VideoTrimRange.swift ios/VideoCompressionFallback.swift tests/native/swift/main.swift -o "$RUNNER_TEMP/video-compression-tests"
           "$RUNNER_TEMP/video-compression-tests" tests/fixtures/video-trim-ranges.tsv
 
+      # MediaFilters uses UIKit, so the test is built for Mac Catalyst and runs without a simulator.
+      - name: Test LUT colours
+        run: |
+          SDK="$(xcrun --sdk macosx --show-sdk-path)"
+          xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi \
+            -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" \
+            ios/MediaFilters.swift tests/native/lut/main.swift -o "$RUNNER_TEMP/lut-tests"
+          "$RUNNER_TEMP/lut-tests"
+
       # Prebuild must run BEFORE setup-ruby because expo prebuild creates example/ios/
       - name: Prebuild expo app for iOS
         if: env.turbo_cache_hit != 1

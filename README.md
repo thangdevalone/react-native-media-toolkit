@@ -11,6 +11,12 @@ Built on **Nitro Modules** (JSI), using `AVFoundation` on iOS and **Jetpack Medi
 [![license](https://img.shields.io/npm/l/react-native-media-toolkit)](LICENSE)
 
 <p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/thangdevalone/react-native-media-toolkit@main/.github/media/react-native-media-toolkit.mp4"><img src=".github/images/film-preview.webp" width="800" alt="React Native Media Toolkit: trim, crop, split, compress, color grade and join, shown on one waterfall clip" /></a>
+  <br />
+  <a href="https://cdn.jsdelivr.net/gh/thangdevalone/react-native-media-toolkit@main/.github/media/react-native-media-toolkit.mp4">Watch the 45-second film (with sound)</a>
+</p>
+
+<p align="center">
   <img src=".github/images/1.png" width="200" />
   &nbsp;&nbsp;
   <img src=".github/images/2.png" width="200" />

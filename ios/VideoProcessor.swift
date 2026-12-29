@@ -1071,10 +1071,12 @@ class VideoProcessor: NSObject {
     if !muteAudio, let audioTrack = asset.tracks(withMediaType: .audio).first {
       let aOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
       aOutput.alwaysCopiesSampleData = false
-      if reader.canAdd(aOutput) {
-        reader.add(aOutput)
-        audioReaderOutput = aOutput
+      guard reader.canAdd(aOutput) else {
+        completion(nil, MediaToolkitError.processingFailed("Cannot add audio reader output"))
+        return
       }
+      reader.add(aOutput)
+      audioReaderOutput = aOutput
     }
 
     // ── Writer setup ──────────────────────────────────────────────────────
@@ -1124,13 +1126,18 @@ class VideoProcessor: NSObject {
 
     // Audio writer (passthrough — nil settings = copy compressed stream)
     var audioWriterInput: AVAssetWriterInput?
-    if audioReaderOutput != nil {
-      let aInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
+    if let audioReaderOutput = audioReaderOutput {
+      // Passthrough to .mp4 needs the source format as a hint; without one canAdd
+      // is always false. Fail rather than return a video that lost its audio.
+      let audioFormat = audioReaderOutput.track.formatDescriptions.first.map { $0 as! CMFormatDescription }
+      let aInput = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: audioFormat)
       aInput.expectsMediaDataInRealTime = false
-      if writer.canAdd(aInput) {
-        writer.add(aInput)
-        audioWriterInput = aInput
+      guard writer.canAdd(aInput) else {
+        completion(nil, MediaToolkitError.processingFailed("Cannot add audio writer input"))
+        return
       }
+      writer.add(aInput)
+      audioWriterInput = aInput
     }
 
     // ── Start processing ──────────────────────────────────────────────────

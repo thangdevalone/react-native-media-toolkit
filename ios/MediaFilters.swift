@@ -103,14 +103,17 @@ extension MediaFilters {
         return cubeData.withUnsafeBufferPointer { Data(buffer: $0) }
     }
 
-    static var cachedCubes: [String: CIFilter] = [:]
+    private static let lutDimension = 64
+    private static var cachedCubes: [String: Data] = [:]
+    private static let cacheLock = NSLock()
 
-    static func applyLUT(to image: CIImage, lutUri: String) -> CIImage {
-        if let cached = cachedCubes[lutUri] {
-            cached.setValue(image, forKey: kCIInputImageKey)
-            return cached.outputImage ?? image
-        }
-        
+    /// Returns the cube data for a LUT image, decoding it only once per URI.
+    private static func cubeData(for lutUri: String) -> Data? {
+        cacheLock.lock()
+        let cached = cachedCubes[lutUri]
+        cacheLock.unlock()
+        if let cached { return cached }
+
         let cleanedUri = lutUri.replacingOccurrences(of: "file://", with: "")
         
         var lutImage: UIImage?
@@ -122,17 +125,25 @@ extension MediaFilters {
             lutImage = UIImage(contentsOfFile: cleanedUri)
         }
         
-        guard let validLutImage = lutImage else { return image }
+        guard let lutImage,
+              let cube = createColorCubeData(from: lutImage, dimension: lutDimension) else { return nil }
+
+        cacheLock.lock()
+        cachedCubes[lutUri] = cube
+        cacheLock.unlock()
+        return cube
+    }
+
+    static func applyLUT(to image: CIImage, lutUri: String) -> CIImage {
+        // Only the cube data is cached. CIFilter is mutable and not thread-safe, so sharing
+        // one between frames of concurrent exports could return another export's frame.
+        guard let cube = cubeData(for: lutUri),
+              let filter = CIFilter(name: "CIColorCube") else { return image }
+        filter.setValue(lutDimension, forKey: "inputCubeDimension")
+        filter.setValue(cube, forKey: "inputCubeData")
         
-        let dimension = 64
-        guard let cubeData = createColorCubeData(from: validLutImage, dimension: dimension) else { return image }
-        
-        guard let filter = CIFilter(name: "CIColorCube") else { return image }
-        filter.setValue(dimension, forKey: "inputCubeDimension")
-        filter.setValue(cubeData, forKey: "inputCubeData")
-        
-        cachedCubes[lutUri] = filter
-        
+        // The LUT is defined on sRGB values while Core Image works in linear light,
+        // so every frame needs the conversion on both sides of the cube.
         let toSRGB = CIFilter(name: "CILinearToSRGBToneCurve")
         toSRGB?.setValue(image, forKey: kCIInputImageKey)
         let srgbImage = toSRGB?.outputImage ?? image

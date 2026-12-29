@@ -32,3 +32,19 @@ middle range of a local clip on iOS using an explicit bitrate large enough that
 the encoded range exceeds the source size and `muteAudio: false`; confirm the
 output still contains only the selected range. Repeat with the preset pipeline,
 one-sided ranges, and `targetSizeInMB` on iOS and Android.
+
+# LUT regressions
+
+`tests/native/lut/main.swift` runs the production `MediaFilters.applyLUT` on solid
+colours. It checks that a LUT gives the same colour on every frame, not only the
+first, and that concurrent exports sharing a LUT do not receive each other's frames.
+It builds for Mac Catalyst, so no simulator is needed. On an Apple silicon Mac, run
+from the repository root:
+
+```sh
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi \
+  -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" \
+  ios/MediaFilters.swift tests/native/lut/main.swift -o /tmp/lut-tests
+/tmp/lut-tests
+```

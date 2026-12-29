@@ -11,9 +11,9 @@ Xây dựng trên **Nitro Modules** (JSI), dùng `AVFoundation` trên iOS và **
 [![license](https://img.shields.io/npm/l/react-native-media-toolkit)](LICENSE)
 
 <p align="center">
-  <a href="https://github.com/thangdevalone/react-native-media-toolkit/blob/main/.github/media/react-native-media-toolkit.mp4"><img src=".github/images/film-preview.webp" width="800" alt="React Native Media Toolkit: cắt, crop, chia ảnh, nén, chỉnh màu và nối video, minh họa trên một clip thác nước" /></a>
+  <a href="https://cdn.jsdelivr.net/gh/thangdevalone/react-native-media-toolkit@main/.github/media/react-native-media-toolkit.mp4"><img src=".github/images/film-preview.webp" width="800" alt="React Native Media Toolkit: cắt, crop, chia ảnh, nén, chỉnh màu và nối video, minh họa trên một clip thác nước" /></a>
   <br />
-  <a href="https://github.com/thangdevalone/react-native-media-toolkit/blob/main/.github/media/react-native-media-toolkit.mp4">Xem phim 45 giây (có tiếng)</a>
+  <a href="https://cdn.jsdelivr.net/gh/thangdevalone/react-native-media-toolkit@main/.github/media/react-native-media-toolkit.mp4">Xem phim 45 giây (có tiếng)</a>
 </p>
 
 <p align="center">

@@ -51,3 +51,21 @@ xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi \
   ios/MediaFilters.swift ios/MediaToolkitErrors.swift tests/native/lut/main.swift -o /tmp/lut-tests
 /tmp/lut-tests
 ```
+
+# Audio in explicit-bitrate compression
+
+`tests/native/compress-audio/main.swift` runs the production `VideoProcessor.compressVideo`
+with a `bitrate` on clips it generates. It checks that the output keeps every audio
+sample of the source, that a trimmed export keeps the audio of the selected range,
+that `muteAudio` still removes it, and that audio which can't be copied to an `.mp4`
+(µ-law) fails with an error instead of being dropped. It also builds for Mac Catalyst:
+
+```sh
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi \
+  -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" \
+  ios/VideoProcessor.swift ios/MediaFilters.swift ios/MediaToolkitErrors.swift \
+  ios/VideoTrimRange.swift ios/VideoCompressionFallback.swift \
+  tests/native/compress-audio/main.swift -o /tmp/compress-audio-tests
+/tmp/compress-audio-tests
+```

@@ -60,56 +60,46 @@ internal object MediaFilters {
         }
     }
 
-    fun getLutEffect(context: android.content.Context, lutUri: String?): androidx.media3.common.Effect? {
-        if (lutUri.isNullOrEmpty()) return null
-        return try {
-            val bmp = UriHelper.loadBitmap(context, lutUri)
-            if (bmp == null) return null
-            androidx.media3.effect.SingleColorLut.createFromBitmap(bmp)
+    /**
+     * Loads a LUT image. Throws instead of returning null, so a LUT that can't be loaded
+     * fails the operation rather than producing an ungraded result.
+     */
+    fun loadLut(context: android.content.Context, lutUri: String): LutCube {
+        val bmp = try {
+            UriHelper.open(context, lutUri).use { android.graphics.BitmapFactory.decodeStream(it) }
         } catch (e: Exception) {
-            e.printStackTrace()
-            null
+            // For an HTTP error the message is only the URL again, so name the exception instead.
+            val reason = e.message?.takeUnless { it == lutUri } ?: e.javaClass.simpleName
+            throw MediaToolkitException.InvalidInput("Cannot load LUT: $lutUri ($reason)")
+        } ?: throw MediaToolkitException.InvalidInput("LUT is not a readable image: $lutUri")
+        try {
+            val layout = LutCube.layoutFor(bmp.width, bmp.height)
+                ?: throw MediaToolkitException.InvalidInput("LUT must be a 512x512 image, got ${bmp.width}x${bmp.height}: $lutUri")
+            val pixels = IntArray(bmp.width * bmp.height)
+            bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            return LutCube.fromPixels(pixels, layout)
+        } finally {
+            bmp.recycle()
         }
     }
 
-    fun applyLUTToBitmap(context: android.content.Context, src: android.graphics.Bitmap, lutUri: String?): android.graphics.Bitmap {
-        if (lutUri.isNullOrEmpty()) return src
-        val lutBmp = UriHelper.loadBitmap(context, lutUri)
-        if (lutBmp == null) return src
-        
+    fun getLutEffect(lut: LutCube): androidx.media3.common.Effect =
+        androidx.media3.effect.SingleColorLut.createFromCube(lut.toArray())
+
+    fun applyLUTToBitmap(src: android.graphics.Bitmap, lut: LutCube): android.graphics.Bitmap {
         val width = src.width
         val height = src.height
         val pixels = IntArray(width * height)
         src.getPixels(pixels, 0, width, 0, 0, width, height)
 
-        val lutWidth = lutBmp.width
-        val lutPixels = IntArray(lutWidth * lutWidth)
-        lutBmp.getPixels(lutPixels, 0, lutWidth, 0, 0, lutWidth, lutWidth)
-        val dim = Math.cbrt(lutWidth.toDouble() * lutWidth.toDouble()).toInt()
-        val rowNum = lutWidth / dim
-
         for (i in pixels.indices) {
             val color = pixels[i]
-            val r = android.graphics.Color.red(color)
-            val g = android.graphics.Color.green(color)
-            val b = android.graphics.Color.blue(color)
-            val a = android.graphics.Color.alpha(color)
-
-            val lutX = (b * (dim - 1) / 255) % rowNum
-            val lutY = (b * (dim - 1) / 255) / rowNum
-            val x = lutX * dim + (r * (dim - 1) / 255)
-            val y = lutY * dim + (g * (dim - 1) / 255)
-
-            val lutIndex = y * lutWidth + x
-            if (lutIndex < lutPixels.size) {
-                val mapped = lutPixels[lutIndex]
-                pixels[i] = android.graphics.Color.argb(a, android.graphics.Color.red(mapped), android.graphics.Color.green(mapped), android.graphics.Color.blue(mapped))
-            }
+            val mapped = lut.lookup((color shr 16) and 0xFF, (color shr 8) and 0xFF, color and 0xFF)
+            pixels[i] = (color and 0xFF000000.toInt()) or (mapped and 0x00FFFFFF)
         }
 
         val outBmp = android.graphics.Bitmap.createBitmap(width, height, src.config ?: android.graphics.Bitmap.Config.ARGB_8888)
         outBmp.setPixels(pixels, 0, width, 0, 0, width, height)
-        lutBmp.recycle()
         return outBmp
     }
 }

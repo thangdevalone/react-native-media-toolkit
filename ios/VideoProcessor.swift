@@ -205,6 +205,12 @@ class VideoProcessor: NSObject {
       completion(nil, MediaToolkitError.processingFailed("No video track")); return
     }
 
+    // Load the LUT before touching the output path, so a bad LUT fails without side effects.
+    var lutCube: Data?
+    if let lutUri, !lutUri.isEmpty {
+      do { lutCube = try MediaFilters.loadLUT(lutUri) } catch { completion(nil, error); return }
+    }
+
     let out = outputPath ?? tempPath(ext: "mp4")
     let outURL = URL(fileURLWithPath: out)
     removeIfExists(outURL)
@@ -255,8 +261,8 @@ class VideoProcessor: NSObject {
       img = img.transformed(by: CGAffineTransform(translationX: finalSize.width/2, y: finalSize.height/2))
       
       // Apply custom LUT if provided
-      if let lutUri = lutUri, !lutUri.isEmpty {
-          img = MediaFilters.applyLUT(to: img, lutUri: lutUri)
+      if let lutCube {
+          img = MediaFilters.applyLUT(to: img, cube: lutCube)
       }
       
       request.finish(with: img, context: nil)

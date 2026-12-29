@@ -73,7 +73,7 @@ internal object ImageProcessor {
 
     // 3. Apply LUT
     if (!lutUri.isNullOrEmpty()) {
-        val filteredBmp = MediaFilters.applyLUTToBitmap(context, bmp, lutUri)
+        val filteredBmp = MediaFilters.applyLUTToBitmap(bmp, MediaFilters.loadLut(context, lutUri))
         if (filteredBmp !== bmp) {
             bmp.recycle()
             bmp = filteredBmp

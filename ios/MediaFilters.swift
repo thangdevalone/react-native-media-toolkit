@@ -58,7 +58,8 @@ extension MediaFilters {
 
         let columnNum = width / dimension
         
-        guard width == height, width % dimension == 0 else { return nil }
+        // A cube of N levels per channel holds N^3 colours, so 64 levels need exactly 512 x 512.
+        guard width == height, width * height == dimension * dimension * dimension else { return nil }
         
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
         let bytesPerPixel = 4
@@ -107,26 +108,32 @@ extension MediaFilters {
     private static var cachedCubes: [String: Data] = [:]
     private static let cacheLock = NSLock()
 
-    /// Returns the cube data for a LUT image, decoding it only once per URI.
-    private static func cubeData(for lutUri: String) -> Data? {
+    /// Loads the cube data for a LUT image, decoding it only once per URI.
+    ///
+    /// Call this once before processing, not per frame: it can hit the network, and a LUT
+    /// that can't be loaded has to fail the operation instead of being skipped.
+    static func loadLUT(_ lutUri: String) throws -> Data {
         cacheLock.lock()
         let cached = cachedCubes[lutUri]
         cacheLock.unlock()
         if let cached { return cached }
 
-        let cleanedUri = lutUri.replacingOccurrences(of: "file://", with: "")
-        
-        var lutImage: UIImage?
-        if cleanedUri.hasPrefix("http") {
-            if let url = URL(string: cleanedUri), let data = try? Data(contentsOf: url) {
-                lutImage = UIImage(data: data)
-            }
-        } else {
-            lutImage = UIImage(contentsOfFile: cleanedUri)
+        // A file URI should be percent-encoded, but accept a raw path after file:// as well.
+        let rawPath = lutUri.replacingOccurrences(of: "file://", with: "")
+        let url = FileManager.default.fileExists(atPath: rawPath)
+            ? URL(fileURLWithPath: rawPath) : MediaUtils.resolveURL(from: lutUri)
+        let fileData: Data
+        do {
+            fileData = try Data(contentsOf: url)
+        } catch {
+            throw MediaToolkitError.invalidInput("Cannot load LUT: \(lutUri) (\(error.localizedDescription))")
         }
-        
-        guard let lutImage,
-              let cube = createColorCubeData(from: lutImage, dimension: lutDimension) else { return nil }
+        guard let lutImage = UIImage(data: fileData) else {
+            throw MediaToolkitError.invalidInput("LUT is not a readable image: \(lutUri)")
+        }
+        guard let cube = createColorCubeData(from: lutImage, dimension: lutDimension) else {
+            throw MediaToolkitError.invalidInput("LUT must be a 512x512 image: \(lutUri)")
+        }
 
         cacheLock.lock()
         cachedCubes[lutUri] = cube
@@ -134,11 +141,10 @@ extension MediaFilters {
         return cube
     }
 
-    static func applyLUT(to image: CIImage, lutUri: String) -> CIImage {
-        // Only the cube data is cached. CIFilter is mutable and not thread-safe, so sharing
-        // one between frames of concurrent exports could return another export's frame.
-        guard let cube = cubeData(for: lutUri),
-              let filter = CIFilter(name: "CIColorCube") else { return image }
+    static func applyLUT(to image: CIImage, cube: Data) -> CIImage {
+        // CIFilter is mutable and not thread-safe, so sharing one between frames of
+        // concurrent exports could return another export's frame.
+        guard let filter = CIFilter(name: "CIColorCube") else { return image }
         filter.setValue(lutDimension, forKey: "inputCubeDimension")
         filter.setValue(cube, forKey: "inputCubeData")
         

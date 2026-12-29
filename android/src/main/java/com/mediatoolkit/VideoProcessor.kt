@@ -191,7 +191,7 @@ internal object VideoProcessor {
 
     // 3. LUT
     if (!lutUri.isNullOrEmpty()) {
-        MediaFilters.getLutEffect(context, lutUri)?.let { effectList.add(it) }
+        effectList.add(MediaFilters.getLutEffect(MediaFilters.loadLut(context, lutUri)))
     }
 
     val effects = Effects(emptyList(), effectList)

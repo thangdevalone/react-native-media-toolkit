@@ -133,7 +133,7 @@ jobs:
           SDK="$(xcrun --sdk macosx --show-sdk-path)"
           xcrun swiftc -swift-version 5 -sdk "$SDK" -target arm64-apple-ios17.0-macabi \
             -Fsystem "$SDK/System/iOSSupport/System/Library/Frameworks" \
-            ios/MediaFilters.swift tests/native/lut/main.swift -o "$RUNNER_TEMP/lut-tests"
+            ios/MediaFilters.swift ios/MediaToolkitErrors.swift tests/native/lut/main.swift -o "$RUNNER_TEMP/lut-tests"
           "$RUNNER_TEMP/lut-tests"
 
       # Prebuild must run BEFORE setup-ruby because expo prebuild creates example/ios/
